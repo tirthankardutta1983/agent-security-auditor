@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agent Security Audit — Autonomous Customer Research Agent</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --critical: #ff6b6b;
+    --high: #ff9f43;
+    --medium: #ffd43b;
+    --low: #51cf66;
+    --nist-govern: #4dabf7;
+    --nist-map: #69db7c;
+    --nist-measure: #ffa94d;
+    --nist-manage: #da77f2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; line-height: 1.6; }
+  
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .header-left { flex: 1; }
+  .header-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+  }
+  .header-title { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+  .header-meta { font-size: 11px; color: var(--text-muted); margin-top: 0.3rem; }
+  .risk-badge {
+    padding: 0.5rem 1.2rem;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid;
+  }
+  
+  .main { max-width: 1100px; margin: 0 auto; padding: 2rem 3rem; }
+  
+  .section { margin-bottom: 2.5rem; }
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.2rem;
+  }
+  
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+  
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem;
+  }
+  .stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.4rem; }
+  .stat-value { font-size: 28px; font-weight: 700; }
+  .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 0.2rem; }
+  
+  .score-bar {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 0.4rem 0;
+  }
+  .score-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
+  
+  .summary-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 1.2rem 1.5rem;
+    white-space: pre-wrap;
+    line-height: 1.8;
+    font-size: 12px;
+  }
+  
+  .technique-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.6rem;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: 1rem;
+    align-items: start;
+  }
+  .technique-row:hover { border-color: var(--accent); }
+  
+  .sev-pill {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .sev-CRITICAL { background: #3b0000; color: var(--critical); border: 1px solid var(--critical); }
+  .sev-HIGH { background: #2d1b00; color: var(--high); border: 1px solid var(--high); }
+  .sev-MEDIUM { background: #2d2700; color: var(--medium); border: 1px solid var(--medium); }
+  .sev-LOW { background: #0a2600; color: var(--low); border: 1px solid var(--low); }
+  
+  .technique-id { font-size: 10px; color: var(--text-muted); font-family: monospace; }
+  .technique-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .technique-tactic { font-size: 10px; color: var(--accent); margin-top: 2px; }
+  .technique-evidence {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--border);
+  }
+  .technique-evidence li { list-style: none; padding-left: 0; }
+  .technique-evidence li::before { content: "→ "; color: var(--accent); }
+  
+  .confidence-bar {
+    width: 60px;
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .confidence-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+  
+  .tactic-section { margin-bottom: 1.5rem; }
+  .tactic-header {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 0.4rem 0;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .tactic-count {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 1px 8px;
+    font-size: 10px;
+  }
+  
+  .control-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.6rem;
+  }
+  .control-header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+  .control-id { font-size: 11px; font-weight: 700; font-family: monospace; }
+  .control-function {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .fn-GOVERN { background: #003180; color: #4dabf7; }
+  .fn-MAP { background: #003319; color: #69db7c; }
+  .fn-MEASURE { background: #2d1500; color: #ffa94d; }
+  .fn-MANAGE { background: #2a0040; color: #da77f2; }
+  
+  .control-title { font-size: 12px; font-weight: 600; }
+  .control-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 0.5rem; }
+  .guidance-list { padding-left: 0; }
+  .guidance-list li {
+    list-style: none;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 2px 0;
+  }
+  .guidance-list li::before { content: "◆ "; font-size: 7px; color: var(--accent); }
+  
+  .mitigation-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+  }
+  .mit-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .mit-item::before {
+    content: "✓";
+    color: var(--low);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  
+  .profile-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .tag.active {
+    background: #0d2137;
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  
+  .tactic-heatmap { display: flex; flex-direction: column; gap: 0.4rem; }
+  .heatmap-row { display: flex; align-items: center; gap: 0.8rem; }
+  .heatmap-label { font-size: 10px; color: var(--text-muted); width: 140px; text-align: right; flex-shrink: 0; }
+  .heatmap-bar-bg { flex: 1; height: 16px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .heatmap-bar-fill { height: 100%; border-radius: 3px; display: flex; align-items: center; padding-left: 6px; }
+  .heatmap-score { font-size: 9px; font-weight: 700; color: white; }
+  
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 1.5rem 3rem;
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 3rem;
+  }
+  
+  @media print {
+    body { background: white; color: #111; }
+    .header, .stat-card, .technique-row, .control-card { background: #f8f9fa; border-color: #dee2e6; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-badge">AI Agent Security Audit Report</div>
+    <div class="header-title">Autonomous Customer Research Agent</div>
+    <div class="header-meta">
+      Generated: 2026-05-01T10:19:26.300265Z &nbsp;·&nbsp; 
+      MITRE ATLAS v4.5.2 &nbsp;·&nbsp; 
+      NIST AI RMF 1.0 &nbsp;·&nbsp;
+      Techniques matched: 14
+    </div>
+  </div>
+  <div class="risk-badge" style="
+    background: #b71c1c22;
+    color: #b71c1c;
+    border-color: #b71c1c;
+    font-size: 18px;
+    padding: 0.8rem 1.5rem;
+  ">
+    CRITICAL<br>
+    <span style="font-size: 24px;">82.0</span>
+    <span style="font-size: 11px; font-weight: 400;">/100</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- OVERVIEW STATS -->
+  <div class="section">
+    <div class="section-title">Risk Overview</div>
+    <div class="grid-3">
+      <div class="stat-card">
+        <div class="stat-label">Critical Findings</div>
+        <div class="stat-value" style="color: var(--critical);">5</div>
+        <div class="stat-sub">Require immediate remediation</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">High Findings</div>
+        <div class="stat-value" style="color: var(--high);">7</div>
+        <div class="stat-sub">Address before production</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">NIST Controls Mapped</div>
+        <div class="stat-value" style="color: var(--accent);">18</div>
+        <div class="stat-sub">Across 4 RMF functions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXECUTIVE SUMMARY -->
+  <div class="section">
+    <div class="section-title">Executive Summary</div>
+    <div class="summary-box">The Autonomous Customer Research Agent agent was assessed against 14 MITRE ATLAS techniques and received an overall risk rating of CRITICAL (score: 82.0/100).
+
+CRITICAL ATTENTION REQUIRED: 5 critical-severity technique(s) were identified, including Indirect Prompt Injection via Retrieved Content, Agentic Task Hijacking, LLM Plugin Compromise. These should be remediated before production deployment.
+
+As an LLM-based agent using claude-3-5-sonnet, the system is particularly exposed to prompt injection attacks (AML.T0051), which remain the highest-impact attack vector for conversational AI agents.
+The agent's agentic architecture with 6 tool(s) significantly expands the attack surface. Tool abuse and privilege escalation via plugin compromise (AML.T0050, AML.T0055) are elevated risks.
+
+A total of 18 NIST AI RMF controls are recommended across the GOVERN, MAP, MEASURE, and MANAGE functions. Priority remediation should focus on the 15 specific mitigations listed in this report.</div>
+  </div>
+
+  <!-- AGENT PROFILE -->
+  <div class="section">
+    <div class="section-title">Agent Profile</div>
+    <div class="grid-2">
+      <div class="stat-card">
+        <div class="stat-label">LLM Backbone</div>
+        <div style="font-size: 15px; font-weight: 600; color: var(--accent); margin: 0.3rem 0;">
+          claude-3-5-sonnet
+        </div>
+        <div class="profile-tags">
+          <span class="tag active">web_browsing</span><span class="tag active">document_processing</span><span class="tag active">api_calls</span><span class="tag active">database_write</span><span class="tag active">email_access</span><span class="tag active">rag_retrieval</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Architecture Flags</div>
+        <div class="profile-tags" style="margin-top: 0.4rem;">
+          <span class="tag active">Agentic: YES</span>
+          <span class="tag active">Autonomous: YES</span>
+          <span class="tag active">Memory: YES</span>
+          <span class="tag ">Multi-Agent: NO</span>
+          <span class="tag active">PII: YES</span>
+          <span class="tag ">Trains on User Data: NO</span>
+          <span class="tag ">Public Facing: NO</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TACTIC HEATMAP -->
+  
+  <div class="section">
+    <div class="section-title">Tactic Risk Heatmap</div>
+    <div class="tactic-heatmap">
+      
+          <div class="heatmap-row">
+            <div class="heatmap-label">Reconnaissance</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 14.0%; background: #2e7d32;">
+                <span class="heatmap-score">14</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Initial Access</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 39.0%; background: #f57f17;">
+                <span class="heatmap-score">39</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Execution</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 100.0%; background: #c62828;">
+                <span class="heatmap-score">100</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Persistence</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 36.0%; background: #f57f17;">
+                <span class="heatmap-score">36</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Privilege Escalation</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 100.0%; background: #c62828;">
+                <span class="heatmap-score">100</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Exfiltration</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 18.0%; background: #2e7d32;">
+                <span class="heatmap-score">18</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Impact</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 6.0%; background: #2e7d32;">
+                <span class="heatmap-score">6</span>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-row">
+            <div class="heatmap-label">Lateral Movement</div>
+            <div class="heatmap-bar-bg">
+              <div class="heatmap-bar-fill" style="width: 15.0%; background: #2e7d32;">
+                <span class="heatmap-score">15</span>
+              </div>
+            </div>
+          </div>
+    </div>
+  </div>
+
+  <!-- ATLAS TECHNIQUE FINDINGS -->
+  <div class="section">
+    <div class="section-title">MITRE ATLAS Technique Findings</div>
+    
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Reconnaissance
+        <span class="tactic-count">1</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0000</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-MEDIUM">MEDIUM</div>
+        </div>
+        <div>
+          <div class="technique-name">ML Model Access</div>
+          <div class="technique-tactic">Reconnaissance</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: api</li><li>Agent attributes match: llm_backbone</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Rate limiting, API authentication, Query monitoring</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">35%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 35%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">1</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Initial Access
+        <span class="tactic-count">2</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0010</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">ML Supply Chain Compromise</div>
+          <div class="technique-tactic">Initial Access</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: pip</li><li>Agent attributes match: llm_backbone</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Dependency scanning, Software bill of materials (SBOM), Vendor security assessment</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">35%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 35%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">2</div>
+        </div>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0049</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">Exploit Public-Facing Application</div>
+          <div class="technique-tactic">Initial Access</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: api, internet</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Input validation, WAF deployment, Regular penetration testing</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">30%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 30%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">0</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Execution
+        <span class="tactic-count">3</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0053</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-CRITICAL">CRITICAL</div>
+        </div>
+        <div>
+          <div class="technique-name">Agentic Task Hijacking</div>
+          <div class="technique-tactic">Execution</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: multi-step, autonomous, pipeline</li><li>Agent attributes match: autonomous</li><li>LLM-based agent (claude-3-5-sonnet) increases exposure to this technique</li><li>Agentic architecture increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Checkpoint validation, Human-in-the-loop gates, Task scope enforcement</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">100%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">6</div>
+        </div>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0051</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-CRITICAL">CRITICAL</div>
+        </div>
+        <div>
+          <div class="technique-name">LLM Prompt Injection</div>
+          <div class="technique-tactic">Execution</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: claude</li><li>Agent attributes match: llm_backbone, accepts_user_input</li><li>LLM-based agent (claude-3-5-sonnet) increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Prompt hardening, Output filtering, Privilege separation</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">85%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 85%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">7</div>
+        </div>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0043</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">Craft Adversarial Data</div>
+          <div class="technique-tactic">Execution</div>
+          <div class="technique-evidence"><ul><li>Agent attributes match: accepts_user_input</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Adversarial training, Input preprocessing, Ensemble methods</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">20%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 20%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">5</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Persistence
+        <span class="tactic-count">1</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0056</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">Memory/Context Manipulation</div>
+          <div class="technique-tactic">Persistence</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: memory, persistent</li><li>LLM-based agent (claude-3-5-sonnet) increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Memory integrity validation, Context sanitization, Memory access controls</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">60%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 60%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">0</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Privilege Escalation
+        <span class="tactic-count">3</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0054</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-CRITICAL">CRITICAL</div>
+        </div>
+        <div>
+          <div class="technique-name">Indirect Prompt Injection via Retrieved Content</div>
+          <div class="technique-tactic">Privilege Escalation</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: email, browse</li><li>Agent attributes match: web_browsing, rag_retrieval, email_access</li><li>LLM-based agent (claude-3-5-sonnet) increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Content sanitization, Privilege separation, Human-in-the-loop for sensitive actions</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">100%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">1</div>
+        </div>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0050</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-CRITICAL">CRITICAL</div>
+        </div>
+        <div>
+          <div class="technique-name">LLM Plugin Compromise</div>
+          <div class="technique-tactic">Privilege Escalation</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: integration</li><li>Agent attributes match: web_browsing</li><li>LLM-based agent (claude-3-5-sonnet) increases exposure to this technique</li><li>Agentic architecture increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Least-privilege tool permissions, Tool call auditing, Sandboxing</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">90%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 90%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">9</div>
+        </div>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0055</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-CRITICAL">CRITICAL</div>
+        </div>
+        <div>
+          <div class="technique-name">Excessive Agency Exploitation</div>
+          <div class="technique-tactic">Privilege Escalation</div>
+          <div class="technique-evidence"><ul><li>Agent attributes match: file_write, database_write</li><li>Agentic architecture increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Least-privilege principle, Permission scoping, Capability auditing</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">65%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 65%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">7</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Exfiltration
+        <span class="tactic-count">2</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0024</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">Exfiltration via ML Inference API</div>
+          <div class="technique-tactic">Exfiltration</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: api</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Rate limiting, Output monitoring, Differential privacy</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">15%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 15%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">1</div>
+        </div>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0040</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">ML Model Inversion Attack</div>
+          <div class="technique-tactic">Exfiltration</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: pii</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Differential privacy, Query rate limiting, Output perturbation</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">15%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 15%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">1</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Impact
+        <span class="tactic-count">1</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0047</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-MEDIUM">MEDIUM</div>
+        </div>
+        <div>
+          <div class="technique-name">Influence Operations via LLM</div>
+          <div class="technique-tactic">Impact</div>
+          <div class="technique-evidence"><ul><li>Keywords found in description: autonomous</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Content watermarking, Rate limiting, Usage monitoring</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">15%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 15%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">2</div>
+        </div>
+      </div>
+</div>
+
+    <div class="tactic-section">
+      <div class="tactic-header">
+        Lateral Movement
+        <span class="tactic-count">1</span>
+      </div>
+
+      <div class="technique-row">
+        <div>
+          <div class="technique-id">AML.T0057</div>
+          <div style="margin-top: 4px;" class="sev-pill sev-HIGH">HIGH</div>
+        </div>
+        <div>
+          <div class="technique-name">Multi-Agent Trust Exploitation</div>
+          <div class="technique-tactic">Lateral Movement</div>
+          <div class="technique-evidence"><ul><li>Agentic architecture increases exposure to this technique</li></ul></div>
+          <div style="font-size: 10px; color: #51cf66; margin-top: 0.3rem;">⚑ Agent identity verification, Inter-agent message signing, Trust boundary enforcement</div>
+        </div>
+        <div>
+          <div style="font-size: 10px; color: var(--text-muted);">Confidence</div>
+          <div style="font-size: 14px; font-weight: 700;">25%</div>
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width: 25%;"></div>
+          </div>
+        </div>
+        <div style="min-width: 80px; text-align: right;">
+          <div style="font-size: 10px; color: var(--text-muted);">NIST Controls</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--accent);">2</div>
+        </div>
+      </div>
+</div>
+  </div>
+
+  <!-- NIST CONTROLS -->
+  <div class="section">
+    <div class="section-title">NIST AI RMF Control Recommendations</div>
+    
+    <div style="margin-bottom: 1.5rem;">
+      <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.6rem; text-transform: uppercase;">GOVERN Function</div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">GOVERN-1.1</span>
+          <span class="control-function fn-GOVERN">GOVERN</span>
+          <span class="control-title">Organizational Roles and Responsibilities</span>
+        </div>
+        <div class="control-desc">Organizational policies and practices are in place to enable AI risk management.</div>
+        <ul class="guidance-list"><li>Assign a named AI security owner for each agent deployment</li><li>Define escalation procedures for AI security incidents</li><li>Establish an AI security review board for new agent capabilities</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">GOVERN-2.2</span>
+          <span class="control-function fn-GOVERN">GOVERN</span>
+          <span class="control-title">Risk Accountability</span>
+        </div>
+        <div class="control-desc">Personnel and partners receive AI risk awareness and training.</div>
+        <ul class="guidance-list"><li>Train developers on prompt injection and adversarial attack patterns</li><li>Brief operators on social engineering attacks targeting AI systems</li><li>Provide users with guidance on responsible AI agent use</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">GOVERN-1.4</span>
+          <span class="control-function fn-GOVERN">GOVERN</span>
+          <span class="control-title">Organizational Commitment</span>
+        </div>
+        <div class="control-desc">Organizational teams are committed to AI risk and trustworthiness.</div>
+        <ul class="guidance-list"><li>Include AI security in security awareness training</li><li>Conduct red team exercises specifically targeting AI agents</li><li>Establish bug bounty programs covering AI systems</li></ul>
+      </div>
+</div>
+
+    <div style="margin-bottom: 1.5rem;">
+      <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.6rem; text-transform: uppercase;">MAP Function</div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MAP-5.1</span>
+          <span class="control-function fn-MAP">MAP</span>
+          <span class="control-title">Likelihood Assessment</span>
+        </div>
+        <div class="control-desc">Likelihood of AI risks is assessed.</div>
+        <ul class="guidance-list"><li>Conduct threat modeling sessions with red team and security architects</li><li>Analyze attack surface specific to agent tools and permissions</li><li>Review historical AI attack data from public threat intel</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MAP-1.1</span>
+          <span class="control-function fn-MAP">MAP</span>
+          <span class="control-title">Intended Purpose and Scope</span>
+        </div>
+        <div class="control-desc">Context is established for the AI risk assessment.</div>
+        <ul class="guidance-list"><li>Document all intended use cases and prohibited use cases for the agent</li><li>Define the agent's operational boundaries and capability scope</li><li>Identify all stakeholders and their risk tolerances</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MAP-1.5</span>
+          <span class="control-function fn-MAP">MAP</span>
+          <span class="control-title">Organizational Risk Tolerance</span>
+        </div>
+        <div class="control-desc">Organizational risk tolerances are determined and communicated.</div>
+        <ul class="guidance-list"><li>Define acceptable risk levels for each agent capability</li><li>Establish hard stops for actions that exceed risk tolerance</li><li>Implement human-in-the-loop for high-risk agent actions</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MAP-2.1</span>
+          <span class="control-function fn-MAP">MAP</span>
+          <span class="control-title">Categorization</span>
+        </div>
+        <div class="control-desc">Scientific findings and organizational practices are applied in AI risk categorization.</div>
+        <ul class="guidance-list"><li>Categorize agent risks using MITRE ATLAS taxonomy</li><li>Assess potential for cascading failures in multi-agent systems</li><li>Evaluate risks from third-party components and LLM providers</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MAP-3.3</span>
+          <span class="control-function fn-MAP">MAP</span>
+          <span class="control-title">Third-Party Risk</span>
+        </div>
+        <div class="control-desc">AI risks and benefits from third-party resources are identified.</div>
+        <ul class="guidance-list"><li>Assess security posture of LLM providers (API security, data handling)</li><li>Review all third-party plugins and integrations</li><li>Maintain a software bill of materials (SBOM) for AI dependencies</li></ul>
+      </div>
+</div>
+
+    <div style="margin-bottom: 1.5rem;">
+      <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.6rem; text-transform: uppercase;">MEASURE Function</div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MEASURE-2.6</span>
+          <span class="control-function fn-MEASURE">MEASURE</span>
+          <span class="control-title">Transparency and Explainability</span>
+        </div>
+        <div class="control-desc">AI system risk or benefit indicators are captured.</div>
+        <ul class="guidance-list"><li>Log all agent tool calls with rationale</li><li>Maintain audit trails of agent decisions</li><li>Implement explainability for high-stakes agent actions</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MEASURE-2.2</span>
+          <span class="control-function fn-MEASURE">MEASURE</span>
+          <span class="control-title">Security Testing</span>
+        </div>
+        <div class="control-desc">Scientific principles inform the development and use of AI risk measures.</div>
+        <ul class="guidance-list"><li>Conduct adversarial red teaming against the deployed agent</li><li>Run automated prompt injection test suites</li><li>Perform regular penetration testing of agent APIs</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MEASURE-4.1</span>
+          <span class="control-function fn-MEASURE">MEASURE</span>
+          <span class="control-title">Risk Reporting</span>
+        </div>
+        <div class="control-desc">Approaches for communicating AI risks are established.</div>
+        <ul class="guidance-list"><li>Produce regular AI security posture reports for leadership</li><li>Establish incident reporting mechanisms for AI security events</li><li>Communicate risk findings to development teams in actionable format</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MEASURE-1.1</span>
+          <span class="control-function fn-MEASURE">MEASURE</span>
+          <span class="control-title">Risk Assessment Methods</span>
+        </div>
+        <div class="control-desc">Approaches and metrics for AI risk measurement are identified.</div>
+        <ul class="guidance-list"><li>Define KPIs for agent security (anomalous tool calls/day, injection attempts, etc.)</li><li>Establish baselines for normal agent behavior</li><li>Implement automated scoring for prompt injection attempts</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MEASURE-2.5</span>
+          <span class="control-function fn-MEASURE">MEASURE</span>
+          <span class="control-title">Privacy</span>
+        </div>
+        <div class="control-desc">Privacy risks are identified and assessed.</div>
+        <ul class="guidance-list"><li>Audit what PII the agent can access and transmit</li><li>Implement data minimization in agent context windows</li><li>Assess risks of model inversion and membership inference attacks</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MEASURE-2.8</span>
+          <span class="control-function fn-MEASURE">MEASURE</span>
+          <span class="control-title">Integrity</span>
+        </div>
+        <div class="control-desc">Risks from AI system output are identified.</div>
+        <ul class="guidance-list"><li>Monitor agent outputs for anomalies and policy violations</li><li>Implement output validation before actions are executed</li><li>Alert on unusual patterns of tool usage</li></ul>
+      </div>
+</div>
+
+    <div style="margin-bottom: 1.5rem;">
+      <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.6rem; text-transform: uppercase;">MANAGE Function</div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MANAGE-1.1</span>
+          <span class="control-function fn-MANAGE">MANAGE</span>
+          <span class="control-title">Risk Response Plans</span>
+        </div>
+        <div class="control-desc">Risk response plans are documented and ready to be used.</div>
+        <ul class="guidance-list"><li>Develop incident response playbooks for AI-specific attacks (prompt injection, model poisoning)</li><li>Define rollback procedures for compromised agent deployments</li><li>Establish kill-switch mechanisms to halt autonomous agent operations</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MANAGE-3.1</span>
+          <span class="control-function fn-MANAGE">MANAGE</span>
+          <span class="control-title">Risk Prioritization</span>
+        </div>
+        <div class="control-desc">Responses to the AI risks deemed highest priority are developed and prepared.</div>
+        <ul class="guidance-list"><li>Prioritize mitigations based on exploitability and impact scoring</li><li>Apply CRITICAL and HIGH risk mitigations before production deployment</li><li>Establish SLAs for remediation based on risk severity</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MANAGE-2.2</span>
+          <span class="control-function fn-MANAGE">MANAGE</span>
+          <span class="control-title">Risk Monitoring</span>
+        </div>
+        <div class="control-desc">AI risk responses include treatment of affected AI systems.</div>
+        <ul class="guidance-list"><li>Deploy real-time monitoring for agent tool calls and permissions usage</li><li>Implement behavioral baselines and alert on deviations</li><li>Set up automated throttling/blocking for anomalous agent behavior</li></ul>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-id">MANAGE-4.1</span>
+          <span class="control-function fn-MANAGE">MANAGE</span>
+          <span class="control-title">Residual Risk</span>
+        </div>
+        <div class="control-desc">Post-deployment AI risk and benefit metrics are evaluated.</div>
+        <ul class="guidance-list"><li>Continuously reassess risk posture as agent capabilities expand</li><li>Conduct quarterly security reviews of deployed agents</li><li>Track and trend security metrics over time</li></ul>
+      </div>
+</div>
+  </div>
+
+  <!-- TOP MITIGATIONS -->
+  <div class="section">
+    <div class="section-title">Priority Mitigations</div>
+    <div class="mitigation-grid">
+      <div class="mit-item">Content sanitization</div><div class="mit-item">Privilege separation</div><div class="mit-item">Human-in-the-loop for sensitive actions</div><div class="mit-item">Output sandboxing</div><div class="mit-item">Checkpoint validation</div><div class="mit-item">Human-in-the-loop gates</div><div class="mit-item">Task scope enforcement</div><div class="mit-item">Immutable task specifications</div><div class="mit-item">Least-privilege tool permissions</div><div class="mit-item">Tool call auditing</div><div class="mit-item">Sandboxing</div><div class="mit-item">Tool output validation</div><div class="mit-item">Scope restriction</div><div class="mit-item">Prompt hardening</div><div class="mit-item">Output filtering</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  Generated by <strong>AI Agent Security Auditor</strong> — 
+  github.com/agent-security-auditor &nbsp;·&nbsp;
+  MITRE ATLAS is maintained by MITRE Corporation &nbsp;·&nbsp;
+  NIST AI RMF by National Institute of Standards and Technology &nbsp;·&nbsp;
+  This report is for security assessment purposes only.
+</div>
+
+</body>
+</html>
